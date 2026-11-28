@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0e5e57" />
+  <title>Phir Bolo · Speak again</title>
+  <link rel="stylesheet" href="fonts/fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='18' fill='%230e5e57'/><path d='M14 22a10 10 0 0 1 10-10h18a10 10 0 0 1 10 10v12a10 10 0 0 1-10 10H32l-10 8v-8a10 10 0 0 1-8-9z' fill='%23fff'/><circle cx='27' cy='28' r='3' fill='%23f29f38'/><circle cx='38' cy='28' r='3' fill='%23f29f38'/></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <button class="brand" onclick="go('home')" aria-label="Home">
+      <span class="logo" id="logoMark"></span>
+      <span class="brand-text"><span class="brand-name">Phir Bolo</span><span class="brand-sub" data-t="tagline"></span></span>
+    </button>
+    <div class="top-actions">
+      <button class="pill" id="langChip" onclick="openLangSheet()" aria-label="Language"><span data-icon="globe"></span><span id="langName"></span></button>
+      <button class="pill toggle" id="cgChip" onclick="toggleCaregiver()" aria-pressed="false" aria-label="Family view"><span data-icon="users"></span><span data-t="family"></span></button>
+    </div>
+  </header>
+
+  <div id="demoBanner" class="banner hidden"></div>
+
+  <main>
+    <!-- HOME -->
+    <section id="home" class="screen">
+      <div class="greet">
+        <div class="greet-date" id="todayDate"></div>
+        <h1><span data-t="hello"></span>, <span id="patientName"></span></h1>
+      </div>
+
+      <div class="hero">
+        <div class="hero-art" id="heroArt"></div>
+        <div class="hero-body">
+          <div class="hero-kicker" data-t="ex_plan"></div>
+          <div class="hero-title" data-t="ready"></div>
+          <div class="hero-sub" id="planSub"></div>
+        </div>
+        <button class="btn-hero" onclick="startSession('plan')"><span data-icon="mic"></span><span data-t="start"></span></button>
+      </div>
+
+      <div class="bento">
+        <div class="tile-stat peach"><span class="ts-ic" data-icon="flame"></span><b id="streakNum">0</b><span id="streakLbl"></span></div>
+        <div class="tile-stat mint"><span class="ts-ic" data-icon="star"></span><b id="todayNum">0</b><span data-t="words"></span></div>
+      </div>
+
+      <button class="btn-secondary wide" onclick="openModes()"><span data-icon="sparkles"></span><span data-t="more_practice"></span><span class="chev" data-icon="chevron-right"></span></button>
+      <p class="disclaimer" data-t="disclaimer"></p>
+    </section>
+
+    <!-- SESSION -->
+    <section id="session" class="screen hidden">
+      <div class="session-top">
+        <button class="pill stop" onclick="requestStop()"><span data-icon="x"></span><span data-t="stop"></span></button>
+        <div class="progress-wrap"><div class="progress-bar"><i id="progressFill"></i></div><span id="progressText"></span></div>
+      </div>
+      <div class="word-card" id="wordCard">
+        <div class="picture" id="picture"></div>
+        <div class="target" id="targetText"></div>
+        <div class="prompt" id="promptText"></div>
+      </div>
+      <div class="feedback hidden" id="feedback"><span class="fb-icon" id="fbIcon"></span><span id="fbText"></span></div>
+      <div class="ex-result hidden" id="exResult"></div>
+      <div id="liveAnalysis" class="cg-only"></div>
+      <div class="dock-spacer"></div>
+
+      <!-- caregiver choices appear just above the dock -->
+      <div class="sheet-inline hidden" id="confirmBox">
+        <div class="sheet-q" data-t="was_right"></div>
+        <div class="two-btns">
+          <button class="btn-big good" onclick="confirmChoice('good')"><span data-icon="thumbs-up"></span><span data-t="that_good"></span></button>
+          <button class="btn-big retry" onclick="confirmChoice('retry')"><span data-icon="rotate-ccw"></span><span data-t="try_again"></span></button>
+        </div>
+      </div>
+      <div class="sheet-inline hidden" id="tiredBox">
+        <div class="sheet-q"><span data-icon="moon"></span> <span data-t="tired_q"></span></div>
+        <div class="two-btns">
+          <button class="btn-big calm" onclick="tiredChoice('stop')"><span data-icon="bed-double"></span><span data-t="stop"></span></button>
+          <button class="btn-big good" onclick="tiredChoice('go')"><span data-icon="play"></span><span data-t="keep_going"></span></button>
+        </div>
+      </div>
+
+      <!-- thumb-zone dock: the main action sits bottom-centre -->
+      <div class="dock">
+        <button class="dock-btn" onclick="hearAgain()"><span data-icon="volume-2"></span><span data-t="hear_again"></span></button>
+        <div class="mic-col">
+          <button class="mic" id="micBtn" onclick="micPressed()" aria-label="Speak"><span class="mic-level" id="micLevel"></span><span class="mic-ic" data-icon="mic"></span></button>
+          <div class="mic-label" id="micLabel" data-t="tap_speak"></div>
+        </div>
+        <button class="dock-btn" onclick="skipWord()"><span data-icon="skip-forward"></span><span data-t="skip"></span></button>
+      </div>
+    </section>
+
+    <!-- DONE -->
+    <section id="done" class="screen hidden">
+      <div class="done-art" id="doneArt"></div>
+      <h1 id="doneText"></h1>
+      <p class="sub" id="doneStreak"></p>
+      <div class="stack">
+        <button class="btn-primary xl" onclick="go('home')"><span data-icon="house"></span><span data-t="home"></span></button>
+        <button class="btn-secondary xl" onclick="startSession(SESSION.mode || 'plan')"><span data-icon="rotate-ccw"></span><span data-t="practice_again"></span></button>
+        <button class="btn-secondary xl cg-only" onclick="recordNote()"><span data-icon="notebook-pen"></span><span data-t="note"></span></button>
+      </div>
+      <div id="noteStatus" class="muted center"></div>
+    </section>
+
+    <!-- PROGRESS -->
+    <section id="progress" class="screen hidden">
+      <h2 class="page-title" data-t="progress"></h2>
+      <div class="bento four" id="tiles"></div>
+      <div class="card"><h3 data-t="daily_score"></h3><div id="chart"></div></div>
+      <div class="card">
+        <div class="row-between"><h3 data-t="report"></h3>
+          <button class="btn-primary" id="reportBtn" onclick="makeReport()"><span data-icon="sparkles"></span><span data-t="make_report"></span></button></div>
+        <div id="report"></div>
+      </div>
+      <div class="card"><h3 data-t="words"></h3><div id="wordProgress"></div></div>
+      <div class="card cg-only"><div class="row-between"><h3 data-t="weekly_check"></h3>
+          <button class="btn-secondary" onclick="startSession('probe')"><span data-icon="play"></span><span data-t="start_check"></span></button></div>
+        <p class="muted">Every word once, with no hints and no right/wrong feedback. Shows whether progress carries over to words not practised this week.</p>
+        <div id="checks"></div></div>
+      <div class="card cg-only"><h3 data-t="recent"></h3><div id="recent"></div></div>
+      <div class="card cg-only"><h3 data-t="notes_title"></h3><div id="notes"></div></div>
+    </section>
+
+    <!-- WORDS -->
+    <section id="words" class="screen hidden">
+      <div class="row-between"><h2 class="page-title" data-t="words"></h2>
+        <button class="btn-primary" onclick="openAddWord()"><span data-icon="plus"></span><span data-t="add_word"></span></button></div>
+      <p class="muted">Tap the speaker to hear a word. The star marks a therapist focus word. Family members can record their own voice for any word.</p>
+      <div class="word-grid" id="wordGrid"></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="settings" class="screen hidden">
+      <h2 class="page-title" data-t="settings"></h2>
+      <div class="card" id="langCard"><h3 data-t="language"></h3><div class="lang-grid" id="langGrid"></div></div>
+      <div class="card"><h3>Patient & therapy plan</h3>
+        <label>Patient name <input id="sName" /></label>
+        <label>Exercise type
+          <select id="sMode"><option value="both">Repeat + picture naming</option><option value="repeat">Repeat after me</option>
+            <option value="naming">Picture naming</option><option value="phrase">Phrases only</option></select></label>
+        <label>Words per session <select id="sCount"><option>3</option><option>5</option><option>8</option><option>10</option></select></label>
+        <label>Hint order
+          <select id="sCue"><option value="increasing">Least help first: picture → hint/first sound → whole word</option>
+            <option value="decreasing">Most help first (errorless): whole word → first sound → picture</option></select></label>
+        <label>Wait for slow speech (seconds of silence) <select id="sPatience"><option>3</option><option>6</option><option>10</option></select></label>
+        <label>Daily reminder <input type="time" id="sReminder" /></label>
+        <label>Loud-voice goal (seconds of 'aaa') <select id="sLoud"><option>3</option><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
+        <label>Therapist note (shared in report) <textarea id="sNote" rows="2"></textarea></label>
+        <button class="btn-primary" onclick="saveProfile()"><span data-icon="check"></span><span data-t="save"></span></button>
+      </div>
+      <div class="card"><h3>Text size</h3>
+        <div class="seg"><button onclick="setSize(1)">A</button><button onclick="setSize(1.12)" class="lg">A</button><button onclick="setSize(1.25)" class="xl">A</button></div>
+      </div>
+      <div class="card"><h3>WhatsApp reminders & reports</h3>
+        <p class="muted">Without WhatsApp API keys, the <b>Send on WhatsApp</b> button opens WhatsApp with the report already written, so you only press Send.
+          With keys (Meta WhatsApp Cloud API), the app sends the daily reminder and weekly report automatically. <span id="kWa" class="badge"></span></p>
+        <label>Caregiver WhatsApp number <input id="sCgPhone" inputmode="tel" placeholder="98xxxxxxxx" /></label>
+        <label>Therapist WhatsApp number <input id="sThPhone" inputmode="tel" placeholder="98xxxxxxxx" /></label>
+        <label class="inline"><input type="checkbox" id="sWaRem" /> Send the daily reminder on WhatsApp (if not practised yet)</label>
+        <label class="inline"><input type="checkbox" id="sWaWeek" /> Send the weekly report on WhatsApp</label>
+        <label>Weekly report day <select id="sWaDay"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option>
+          <option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
+        <div class="row-between">
+          <button class="btn-primary" onclick="saveWhatsApp()"><span data-icon="check"></span><span data-t="save"></span></button>
+          <button class="btn-secondary" onclick="waTest()"><span data-icon="bell"></span>Send test reminder</button>
+        </div>
+        <div id="waLog" class="muted"></div>
+      </div>
+      <div class="card"><h3>AI services</h3>
+        <p class="muted">Keys are optional. Without them the app runs in demo mode. Keys are stored only on this server.</p>
+        <label>Sarvam AI key (speech recognition + voice) <span id="kSarvam" class="badge"></span><input id="sSarvam" type="password" placeholder="paste key" autocomplete="off" /></label>
+        <label>Gemini API key (analysis, plan, reports) <span id="kGemini" class="badge"></span><input id="sGemini" type="password" placeholder="paste key" autocomplete="off" /></label>
+        <label class="inline"><input type="checkbox" id="sListen" /> Let Gemini also listen to each recording (second opinion)</label>
+        <label>WhatsApp Cloud API token (optional) <input id="sWaToken" type="password" placeholder="paste token" autocomplete="off" /></label>
+        <label>WhatsApp phone number ID (optional) <input id="sWaPhoneId" placeholder="e.g. 1234567890" autocomplete="off" /></label>
+        <label>Approved reminder template name (optional) <input id="sWaTpl" placeholder="e.g. hello_world" autocomplete="off" /></label>
+        <label class="inline"><input type="checkbox" id="sBrowserASR" /> Without a Sarvam key, use the browser's own speech recognition</label>
+        <button class="btn-primary" onclick="saveKeys()"><span data-icon="check"></span><span data-t="save"></span></button>
+      </div>
+      <div class="card"><h3>Sample data</h3>
+        <p class="muted">The app starts with 3 weeks of labelled <b>Sample</b> practice (English and Hindi) so reports have something to show.</p>
+        <button class="btn-secondary" onclick="clearSample()">Remove sample data</button>
+      </div>
+      <p class="disclaimer" data-t="disclaimer"></p>
+    </section>
+  </main>
+
+  <nav class="tabbar">
+    <button data-go="home" onclick="go('home')"><span data-icon="house"></span><b data-t="home"></b></button>
+    <button data-go="progress" onclick="go('progress')"><span data-icon="chart-line"></span><b data-t="progress"></b></button>
+    <button data-go="words" onclick="go('words')"><span data-icon="book-open-text"></span><b data-t="words"></b></button>
+    <button data-go="settings" onclick="go('settings')"><span data-icon="settings"></span><b data-t="settings"></b></button>
+  </nav>
+
+  <!-- centred dialog (consent, mood, reminder) and bottom sheet (language, modes, add word) -->
+  <div class="modal hidden" id="modal"><div class="modal-card" id="modalCard"></div></div>
+  <div class="sheet-backdrop hidden" id="sheet" onclick="if(event.target===this)closeSheet()"><div class="sheet" id="sheetCard"></div></div>
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="icons.js"></script>
+  <script src="illustrations.js"></script>
+  <script src="i18n.js"></script>
+  <script src="recorder.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

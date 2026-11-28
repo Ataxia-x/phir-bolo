@@ -1,0 +1,23 @@
+# Render Blueprint: Render reads this file and creates the web service for you.
+# In the Render dashboard choose New > Blueprint, pick this repo, then paste the two keys when asked.
+services:
+  - type: web
+    name: phir-bolo
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /api/status
+    envVars:
+      - key: SARVAM_API_KEY
+        sync: false          # you type the value in the dashboard; it is never stored in GitHub
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3-flash-preview
+      - key: SARVAM_STT_MODEL
+        value: saaras:v4
+      - key: TZ
+        value: Asia/Kolkata
+      - key: LOCK_SETTINGS
+        value: "true"        # public link: visitors cannot change the keys from the Settings screen

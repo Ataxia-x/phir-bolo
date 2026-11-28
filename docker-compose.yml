@@ -1,0 +1,23 @@
+# Start everything with ONE command:   docker compose up --build
+# Then open http://localhost:8000
+# Keys are optional. Without them the app runs in demo mode.
+services:
+  phirbolo:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      # Read from a .env file next to this one, if it exists. Empty = "key not set".
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-3-flash-preview}
+      - SARVAM_STT_MODEL=${SARVAM_STT_MODEL:-saaras:v4}
+      - WHATSAPP_TOKEN=${WHATSAPP_TOKEN:-}
+      - WHATSAPP_PHONE_NUMBER_ID=${WHATSAPP_PHONE_NUMBER_ID:-}
+      - WHATSAPP_REMINDER_TEMPLATE=${WHATSAPP_REMINDER_TEMPLATE:-}
+      - TZ=Asia/Kolkata    # reminders use Indian time
+    volumes:
+      - ./data:/app/data   # database + recordings survive restarts
+    restart: unless-stopped

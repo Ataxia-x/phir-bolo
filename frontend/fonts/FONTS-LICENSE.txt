@@ -1,0 +1,1 @@
+Fonts: Figtree and Noto Sans (Devanagari, Bengali, Tamil, Telugu, Kannada, Malayalam, Gujarati, Gurmukhi, Oriya) are licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). Bundled from @fontsource.

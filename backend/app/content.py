@@ -88,6 +88,29 @@ def exercise_items(lang: str):
     return [{"text": table[lang], "emoji": emoji, "concept": kind, "kind": kind} for kind, table, emoji in EXERCISE_ITEMS]
 
 
+# Words native to each language and region: a staple food, a local dish or drink,
+# the everyday word for mother, and the usual greeting. Personally meaningful,
+# culturally familiar words are easier to practise and more useful at home.
+LOCAL_WORDS = {
+    "hi": [("staple", "रोटी"), ("drink", "लस्सी"), ("mother", "माँ"), ("greet", "नमस्ते")],
+    "bn": [("staple", "মাছ"), ("dish", "মিষ্টি"), ("mother", "মা"), ("greet", "নমস্কার")],
+    "ta": [("staple", "இட்லி"), ("drink", "காபி"), ("mother", "அம்மா"), ("greet", "வணக்கம்")],
+    "te": [("staple", "పెసరట్టు"), ("drink", "మజ్జిగ"), ("mother", "అమ్మ"), ("greet", "నమస్కారం")],
+    "kn": [("staple", "ರಾಗಿ ಮುದ್ದೆ"), ("drink", "ಕಾಫಿ"), ("mother", "ಅಮ್ಮ"), ("greet", "ನಮಸ್ಕಾರ")],
+    "ml": [("staple", "പുട്ട്"), ("drink", "കട്ടൻ ചായ"), ("mother", "അമ്മ"), ("greet", "നമസ്കാരം")],
+    "mr": [("staple", "भाकरी"), ("dish", "पोहे"), ("mother", "आई"), ("greet", "नमस्कार")],
+    "gu": [("staple", "રોટલી"), ("dish", "ઢોકળા"), ("mother", "બા"), ("greet", "જય શ્રી કૃષ્ણ")],
+    "pa": [("staple", "ਰੋਟੀ"), ("drink", "ਲੱਸੀ"), ("mother", "ਬੇਬੇ"), ("greet", "ਸਤ ਸ੍ਰੀ ਅਕਾਲ")],
+    "or": [("staple", "ପଖାଳ"), ("dish", "ଛେନାପୋଡ଼"), ("mother", "ମା"), ("greet", "ନମସ୍କାର")],
+    "en": [("staple", "bread"), ("drink", "coffee"), ("mother", "mum"), ("greet", "hello")],
+}
+LOCAL_EMOJI = {"staple": "🫓", "drink": "🥤", "dish": "🍲", "mother": "👵", "greet": "🙏"}
+
+
+def local_words(lang: str):
+    return [{"text": text, "emoji": LOCAL_EMOJI[c], "concept": c, "kind": "word"} for c, text in LOCAL_WORDS[lang]]
+
+
 def default_words(lang: str):
     """Starter list for a language: 10 everyday words + 2 phrases."""
     out = []
@@ -99,6 +122,7 @@ def default_words(lang: str):
     rahul = {"hi": "राहुल", "bn": "রাহুল", "ta": "ராகுல்", "te": "రాహుల్", "kn": "ರಾಹುಲ್",
              "ml": "രാഹുൽ", "mr": "राहुल", "gu": "રાહુલ", "pa": "ਰਾਹੁਲ", "or": "ରାହୁଲ", "en": "Rahul"}
     out.insert(10, {"text": rahul[lang], "emoji": "👦", "concept": "name", "kind": "word"})
+    out[11:11] = local_words(lang)
     return out + exercise_items(lang)
 
 

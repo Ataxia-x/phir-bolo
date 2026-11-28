@@ -8,7 +8,7 @@ import sqlite3
 from datetime import datetime, timedelta, date
 
 from . import config
-from .content import LANGUAGES, default_words, exercise_items
+from .content import LANGUAGES, default_words, exercise_items, local_words
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS profile (
@@ -92,6 +92,11 @@ def _migrate(c):
             if not c.execute("SELECT 1 FROM words WHERE lang=? AND kind=?", (lang, item["kind"])).fetchone():
                 c.execute("INSERT INTO words (lang, text, emoji, concept, kind) VALUES (?,?,?,?,?)",
                           (lang, item["text"], item["emoji"], item["concept"], item["kind"]))
+    for lang in LANGUAGES:  # add the language-specific native words to old databases
+        for item in local_words(lang):
+            if not c.execute("SELECT 1 FROM words WHERE lang=? AND concept=?", (lang, item["concept"])).fetchone():
+                c.execute("INSERT INTO words (lang, text, emoji, concept, kind) VALUES (?,?,?,?,?)",
+                          (lang, item["text"], item["emoji"], item["concept"], item["kind"]))
     if not c.execute("SELECT 1 FROM sessions WHERE sample=1 AND mood IS NOT NULL").fetchone():
         rnd = random.Random(3)
         for (sid,) in c.execute("SELECT id FROM sessions WHERE sample=1").fetchall():
@@ -131,7 +136,9 @@ def _seed_sample(c, lang="en"):
             analysis = {"error_type": etype, "patterns": {p: {"examples": []} for p in pats},
                         "phoneme_accuracy": acc / 100, "acoustic": {"speech_detected": True, "response_latency_s": round(lat, 2),
                         "speech_rate_sps": round(rate, 2), "pause_count": rnd.randint(0, 2)}}
-            outcome = "clear" if acc >= 80 else "close" if acc >= 50 else "unsure"
+            outcome = "clear" if acc >= 80 else "close"
+            if d >= 16 and k == 1 and acc < 85:  # a few recent tries the app could not judge
+                analysis["needs_review"] = "conflict"
             c.execute("""INSERT INTO attempts (session_id, word_id, attempt_no, created_at, mode, cue_level, transcript,
                          stt_source, analysis, scores, outcome, caregiver_verdict, sample)
                          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)""",
@@ -192,6 +199,24 @@ def streak(lang: str) -> int:
         n += 1
         d -= timedelta(days=1)
     return n
+
+
+def needs_review(lang: str, limit: int = 20) -> list[dict]:
+    """Attempts flagged as genuinely unsure by the app and not yet judged by a person."""
+    with conn() as c:
+        rows = c.execute("""SELECT a.id, a.created_at, a.transcript, a.analysis, a.audio_file IS NOT NULL AS has_audio,
+                            w.text, w.concept, w.kind, w.photo FROM attempts a JOIN words w ON w.id=a.word_id
+                            WHERE w.lang=? AND a.caregiver_verdict IS NULL
+                              AND json_extract(a.analysis, '$.needs_review') IS NOT NULL
+                            ORDER BY a.created_at DESC LIMIT ?""", (lang, limit)).fetchall()
+    out = []
+    for r in rows:
+        d = dict(r)
+        an = json.loads(d.pop("analysis") or "{}")
+        d["reason"] = an.get("needs_review")
+        d["ai_heard"] = (an.get("ai_listener") or {}).get("heard_as")
+        out.append(d)
+    return out
 
 
 def report_payload(lang: str, days: int = 7) -> dict:
@@ -267,6 +292,10 @@ def report_payload(lang: str, days: int = 7) -> dict:
             "rate": avg([(a["analysis"].get("acoustic") or {}).get("speech_rate_sps") for a in period]),
         },
         "caregiver_confirmations": sum(1 for a in period if a["caregiver_verdict"]),
+        # tries the app could not judge; the therapist should listen and decide
+        "needs_therapist_review": [{"word": a["word_text"], "heard": a.get("transcript"), "reason": a["analysis"].get("needs_review"),
+                                    "attempt_id": a["id"], "date": a["created_at"][:10]}
+                                   for a in period if a["analysis"].get("needs_review") and not a["caregiver_verdict"]][-15:],
         "pattern_totals": pattern_totals, "error_type_totals": etype_totals,
         "words": sorted(word_stats, key=lambda w: -w["attempts"]),
         "daily_scores": [{"date": d, "score": avg(v)} for d, v in sorted(daily.items())][-30:],

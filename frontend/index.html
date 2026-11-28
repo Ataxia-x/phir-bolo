@@ -66,14 +66,7 @@
       <div id="liveAnalysis" class="cg-only"></div>
       <div class="dock-spacer"></div>
 
-      <!-- caregiver choices appear just above the dock -->
-      <div class="sheet-inline hidden" id="confirmBox">
-        <div class="sheet-q" data-t="was_right"></div>
-        <div class="two-btns">
-          <button class="btn-big good" onclick="confirmChoice('good')"><span data-icon="thumbs-up"></span><span data-t="that_good"></span></button>
-          <button class="btn-big retry" onclick="confirmChoice('retry')"><span data-icon="rotate-ccw"></span><span data-t="try_again"></span></button>
-        </div>
-      </div>
+      <!-- the tiredness question appears just above the dock -->
       <div class="sheet-inline hidden" id="tiredBox">
         <div class="sheet-q"><span data-icon="moon"></span> <span data-t="tired_q"></span></div>
         <div class="two-btns">
@@ -116,10 +109,12 @@
           <button class="btn-primary" id="reportBtn" onclick="makeReport()"><span data-icon="sparkles"></span><span data-t="make_report"></span></button></div>
         <div id="report"></div>
       </div>
+      <div class="card cg-only review-card"><h3><span data-icon="ear"></span> <span data-t="review_title"></span></h3>
+        <p class="muted" data-t="review_intro"></p><div id="review"></div></div>
       <div class="card"><h3 data-t="words"></h3><div id="wordProgress"></div></div>
       <div class="card cg-only"><div class="row-between"><h3 data-t="weekly_check"></h3>
           <button class="btn-secondary" onclick="startSession('probe')"><span data-icon="play"></span><span data-t="start_check"></span></button></div>
-        <p class="muted">Every word once, with no hints and no right/wrong feedback. Shows whether progress carries over to words not practised this week.</p>
+        <p class="muted" data-t="weekly_intro"></p>
         <div id="checks"></div></div>
       <div class="card cg-only"><h3 data-t="recent"></h3><div id="recent"></div></div>
       <div class="card cg-only"><h3 data-t="notes_title"></h3><div id="notes"></div></div>
@@ -129,7 +124,7 @@
     <section id="words" class="screen hidden">
       <div class="row-between"><h2 class="page-title" data-t="words"></h2>
         <button class="btn-primary" onclick="openAddWord()"><span data-icon="plus"></span><span data-t="add_word"></span></button></div>
-      <p class="muted">Tap the speaker to hear a word. The star marks a therapist focus word. Family members can record their own voice for any word.</p>
+      <p class="muted" data-t="words_intro"></p>
       <div class="word-grid" id="wordGrid"></div>
     </section>
 
@@ -137,53 +132,51 @@
     <section id="settings" class="screen hidden">
       <h2 class="page-title" data-t="settings"></h2>
       <div class="card" id="langCard"><h3 data-t="language"></h3><div class="lang-grid" id="langGrid"></div></div>
-      <div class="card"><h3>Patient & therapy plan</h3>
-        <label>Patient name <input id="sName" /></label>
-        <label>Exercise type
-          <select id="sMode"><option value="both">Repeat + picture naming</option><option value="repeat">Repeat after me</option>
-            <option value="naming">Picture naming</option><option value="phrase">Phrases only</option></select></label>
-        <label>Words per session <select id="sCount"><option>3</option><option>5</option><option>8</option><option>10</option></select></label>
-        <label>Hint order
-          <select id="sCue"><option value="increasing">Least help first: picture → hint/first sound → whole word</option>
-            <option value="decreasing">Most help first (errorless): whole word → first sound → picture</option></select></label>
-        <label>Wait for slow speech (seconds of silence) <select id="sPatience"><option>3</option><option>6</option><option>10</option></select></label>
-        <label>Daily reminder <input type="time" id="sReminder" /></label>
-        <label>Loud-voice goal (seconds of 'aaa') <select id="sLoud"><option>3</option><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
-        <label>Therapist note (shared in report) <textarea id="sNote" rows="2"></textarea></label>
+      <div class="card"><h3 data-t="plan_title"></h3>
+        <label><span data-t="patient_name"></span> <input id="sName" /></label>
+        <label><span data-t="exercise_type"></span>
+          <select id="sMode"><option value="both" data-t="opt_both"></option><option value="repeat" data-t="ex_repeat"></option>
+            <option value="naming" data-t="ex_naming"></option><option value="phrase" data-t="ex_phrase"></option></select></label>
+        <label><span data-t="words_per"></span> <select id="sCount"><option>3</option><option>5</option><option>8</option><option>10</option></select></label>
+        <label><span data-t="hint_order"></span>
+          <select id="sCue"><option value="increasing" data-t="hint_inc"></option>
+            <option value="decreasing" data-t="hint_dec"></option></select></label>
+        <label><span data-t="wait_slow"></span> <select id="sPatience"><option>3</option><option>6</option><option>10</option></select></label>
+        <label><span data-t="daily_rem"></span> <input type="time" id="sReminder" /></label>
+        <label><span data-t="loud_goal"></span> <select id="sLoud"><option>3</option><option>4</option><option>6</option><option>8</option><option>10</option></select></label>
+        <label><span data-t="th_note"></span> <textarea id="sNote" rows="2"></textarea></label>
         <button class="btn-primary" onclick="saveProfile()"><span data-icon="check"></span><span data-t="save"></span></button>
       </div>
-      <div class="card"><h3>Text size</h3>
+      <div class="card"><h3 data-t="text_size"></h3>
         <div class="seg"><button onclick="setSize(1)">A</button><button onclick="setSize(1.12)" class="lg">A</button><button onclick="setSize(1.25)" class="xl">A</button></div>
       </div>
-      <div class="card"><h3>WhatsApp reminders & reports</h3>
-        <p class="muted">Without WhatsApp API keys, the <b>Send on WhatsApp</b> button opens WhatsApp with the report already written, so you only press Send.
-          With keys (Meta WhatsApp Cloud API), the app sends the daily reminder and weekly report automatically. <span id="kWa" class="badge"></span></p>
-        <label>Caregiver WhatsApp number <input id="sCgPhone" inputmode="tel" placeholder="98xxxxxxxx" /></label>
-        <label>Therapist WhatsApp number <input id="sThPhone" inputmode="tel" placeholder="98xxxxxxxx" /></label>
-        <label class="inline"><input type="checkbox" id="sWaRem" /> Send the daily reminder on WhatsApp (if not practised yet)</label>
-        <label class="inline"><input type="checkbox" id="sWaWeek" /> Send the weekly report on WhatsApp</label>
-        <label>Weekly report day <select id="sWaDay"><option value="0">Monday</option><option value="1">Tuesday</option><option value="2">Wednesday</option>
-          <option value="3">Thursday</option><option value="4">Friday</option><option value="5">Saturday</option><option value="6">Sunday</option></select></label>
+      <div class="card"><h3 data-t="wa_title"></h3>
+        <p class="muted"><span data-t="wa_desc"></span> <span id="kWa" class="badge"></span></p>
+        <label><span data-t="cg_phone"></span> <input id="sCgPhone" inputmode="tel" placeholder="98xxxxxxxx" /></label>
+        <label><span data-t="th_phone"></span> <input id="sThPhone" inputmode="tel" placeholder="98xxxxxxxx" /></label>
+        <label class="inline"><input type="checkbox" id="sWaRem" /> <span data-t="wa_rem_chk"></span></label>
+        <label class="inline"><input type="checkbox" id="sWaWeek" /> <span data-t="wa_week_chk"></span></label>
+        <label><span data-t="wa_day"></span> <select id="sWaDay"></select></label>
         <div class="row-between">
           <button class="btn-primary" onclick="saveWhatsApp()"><span data-icon="check"></span><span data-t="save"></span></button>
-          <button class="btn-secondary" onclick="waTest()"><span data-icon="bell"></span>Send test reminder</button>
+          <button class="btn-secondary" onclick="waTest()"><span data-icon="bell"></span><span data-t="wa_test"></span></button>
         </div>
         <div id="waLog" class="muted"></div>
       </div>
-      <div class="card"><h3>AI services</h3>
-        <p class="muted">Keys are optional. Without them the app runs in demo mode. Keys are stored only on this server.</p>
-        <label>Sarvam AI key (speech recognition + voice) <span id="kSarvam" class="badge"></span><input id="sSarvam" type="password" placeholder="paste key" autocomplete="off" /></label>
-        <label>Gemini API key (analysis, plan, reports) <span id="kGemini" class="badge"></span><input id="sGemini" type="password" placeholder="paste key" autocomplete="off" /></label>
-        <label class="inline"><input type="checkbox" id="sListen" /> Let Gemini also listen to each recording (second opinion)</label>
-        <label>WhatsApp Cloud API token (optional) <input id="sWaToken" type="password" placeholder="paste token" autocomplete="off" /></label>
-        <label>WhatsApp phone number ID (optional) <input id="sWaPhoneId" placeholder="e.g. 1234567890" autocomplete="off" /></label>
-        <label>Approved reminder template name (optional) <input id="sWaTpl" placeholder="e.g. hello_world" autocomplete="off" /></label>
-        <label class="inline"><input type="checkbox" id="sBrowserASR" /> Without a Sarvam key, use the browser's own speech recognition</label>
+      <div class="card"><h3 data-t="ai_title"></h3>
+        <p class="muted" data-t="ai_desc"></p>
+        <label><span data-t="k_sarvam"></span> <span id="kSarvam" class="badge"></span><input id="sSarvam" type="password" placeholder="paste key" autocomplete="off" /></label>
+        <label><span data-t="k_gemini"></span> <span id="kGemini" class="badge"></span><input id="sGemini" type="password" placeholder="paste key" autocomplete="off" /></label>
+        <label class="inline"><input type="checkbox" id="sListen" /> <span data-t="listen_chk"></span></label>
+        <label><span data-t="k_watoken"></span> <input id="sWaToken" type="password" placeholder="paste token" autocomplete="off" /></label>
+        <label><span data-t="k_waphone"></span> <input id="sWaPhoneId" placeholder="e.g. 1234567890" autocomplete="off" /></label>
+        <label><span data-t="k_watpl"></span> <input id="sWaTpl" placeholder="e.g. hello_world" autocomplete="off" /></label>
+        <label class="inline"><input type="checkbox" id="sBrowserASR" /> <span data-t="browser_asr"></span></label>
         <button class="btn-primary" onclick="saveKeys()"><span data-icon="check"></span><span data-t="save"></span></button>
       </div>
-      <div class="card"><h3>Sample data</h3>
-        <p class="muted">The app starts with 3 weeks of labelled <b>Sample</b> practice (English and Hindi) so reports have something to show.</p>
-        <button class="btn-secondary" onclick="clearSample()">Remove sample data</button>
+      <div class="card"><h3 data-t="sample_title"></h3>
+        <p class="muted" data-t="sample_desc"></p>
+        <button class="btn-secondary" onclick="clearSample()" data-t="remove_sample"></button>
       </div>
       <p class="disclaimer" data-t="disclaimer"></p>
     </section>

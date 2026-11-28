@@ -12,7 +12,7 @@ Phir Bolo runs the therapist's plan at home every day:
 3. The app **listens and analyses the speech**: which sounds changed, how long the patient took to start, pauses, speaking rate, loudness and pitch.
 4. It **encourages** the patient ("Well done!", "Good try, once more"). It **never says "wrong"**.
 5. If the patient is stuck, it gives the **first sound** ("paa…"), then the **whole word**.
-6. When the app is unsure, the **caregiver decides** with two big buttons.
+6. The app **judges every try by itself**. Tries it genuinely cannot judge go to a **For the therapist to check** list, never back to the patient.
 7. **Gemini** writes a weekly report, a therapy plan and progress notes for the family and the therapist. The report includes recordings of the first, middle and latest attempt for each word.
 
 > This app supports therapy prescribed by a speech therapist. It does not diagnose or replace therapy.
@@ -28,13 +28,13 @@ Phir Bolo runs the therapist's plan at home every day:
 |---|---|
 | **Voice-first session** | Spoken prompts, auto-listening, auto-stop after the patient goes quiet (the wait is adjustable: 3, 6 or 10 s), cue ladder (picture → first sound → whole word), at most 3 tries per word, kind stop when the patient says "bas" or "ruko" or taps ✋ |
 | **Speech assessment** (the core) | Sound-by-sound comparison of target vs spoken word for 9 Indian scripts plus Roman text, 16 error patterns, 9 word-level error types, acoustic measures, and five scores (Accuracy, Clarity, Fluency, Voice, Overall) |
-| **Two listeners** | Sarvam AI transcribes in *verbatim* mode, so errors are kept, not "cleaned up". Gemini **listens to the same audio** as a second opinion. If the two disagree, the caregiver decides, so the patient is never marked unfairly. |
+| **Two listeners, one decision** | Sarvam AI transcribes in *verbatim* mode, so errors are kept, not "cleaned up". Gemini **listens to the same audio** as a second opinion, and the sound itself is scored without any transcript. The app **decides by itself** from these checks; the patient is never asked to judge their own speech. Only tries the app genuinely cannot judge (its checks strongly disagree, or there is too little sound) are listed under **For the therapist to check** and in the weekly report, where the therapist listens and gives the verdict. |
 | **Gemini reports** | Weekly summary in the patient's language plus English for the therapist. Also: observations with severity, a *possible profile* (worded as a hypothesis for the therapist to confirm), words improving and words still hard, a next-week plan, caregiver tips, and questions to ask the therapist. **One tap applies the plan's focus words to the next sessions.** |
 | **Progress** | Daily score chart, a mini trend line per word, recordings (first, middle, latest), recent attempts, caregiver notes |
 | **No-typing setup** | Add a word by **saying it**: Sarvam fills in the text, and the family's own voice becomes the model the patient copies. You can pick a picture or take a photo. Caregiver **voice notes** ("Amma was tired today") are also added by speaking. |
-| **11 languages** | English (the default), Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, Odia. Switch any time with the **language pill in the top right corner** or in Settings. This covers the whole UI, the spoken prompts and the starter word lists. |
+| **11 languages** | Each language has its own native starter words, including a local staple food, a local dish or drink, the everyday word for mother and the usual greeting (for example இட்லி, அம்மா, வணக்கம் in Tamil). English (the default), Hindi, Bengali, Tamil, Telugu, Kannada, Malayalam, Marathi, Gujarati, Punjabi, Odia. Switch any time with the **language pill in the top right corner** or in Settings. This covers the whole UI, the spoken prompts and the starter word lists. |
 | **Elderly-friendly UI** | One big **Start practice** button on a calm home screen; other exercises sit behind **More practice**. During practice the microphone sits bottom-centre in the thumb zone, with *Hear again* and *Skip* beside it. Tap targets are 64–132 px, body text is 20 px bold-ish (3 size levels), near-black on warm white. Drawn cut-out pictures and line icons instead of emoji; Figtree + Noto Sans fonts for all 9 Indian scripts. The analysis is hidden from the patient (Family view only) and opens as a short summary with *See details*. A broken streak is never mentioned. |
-| **Sound-level scoring (no transcript)** | Recognisers "auto-correct" unclear speech. So the app also judges the **sound itself** in three ways: by counting syllable beats in the audio, by comparing the attempt with a **model voice** (the family's recording, or Sarvam's voice) using MFCC + Dynamic Time Warping, which gives a score per syllable (पा ✓ नी ✗), and with Gemini's per-syllable check. If the transcript and the sound disagree, the caregiver decides. |
+| **Sound-level scoring (no transcript)** | Recognisers "auto-correct" unclear speech. So the app also judges the **sound itself** in three ways: by counting syllable beats in the audio, by comparing the attempt with a **model voice** (the family's recording, or Sarvam's voice) using MFCC + Dynamic Time Warping, which gives a score per syllable (पा ✓ नी ✗), and with Gemini's per-syllable check. If the checks strongly disagree, the try goes to the therapist's review list. |
 | **8 practice modes the patient can pick** | Today's plan, Repeat after me, Name the picture, Say a sentence, **Sing it** (melodic intonation: two-note tune, tap on each syllable), **Loud voice** (hold "aaa": seconds and loudness), **Pa-ta-ka** (speed and evenness of the speech muscles), **Counting** (automatic speech). There is also a **weekly no-hint word check** that shows whether progress carries over to other words. |
 | **Hint order** | The therapist chooses *least help first* (picture → meaning hint → first sound → whole word) or *most help first / errorless* (better for severe aphasia). Gemini can write **meaning hints** in the patient's language. |
 | **Mood and tiredness** | "How are you feeling today?": tap one of three faces (Good, Okay, Tired) or just say it. A tired day gives a shorter session. During the session the app watches for tiredness (softer voice, slower speech, longer delay before speaking, falling scores) and kindly offers to stop. Mood and energy appear in the report. |
@@ -117,7 +117,7 @@ This tunnel is also the simplest way to get the optional **live link** for the s
 1. **Home.** The app opens in English. Tap the **language pill** (top right) and pick हिन्दी. Point out the one big Start button and the streak. Say "haan" to the reminder, or tap Start.
 2. **Practice.** The app says "सुनिए… पानी… अब आप बोलिए". Say "पानी" and you get a star with "बहुत बढ़िया!" Then say "पनी" and you get "अच्छी कोशिश, एक बार और", followed by the first-sound cue.
 3. **Turn on Family view** (top right). Show the short analysis summary, then tap **See details**: the sound-by-sound comparison (`aa → a`), the five score rings, the delay before speaking, pauses, the pitch range, and the second listener.
-4. Say a *different* word, such as "चाय" when the target is "पानी". The app labels it a **word-finding error** and asks the caregiver *"Was that right?"*.
+4. Say a *different* word, such as "चाय" when the target is "पानी". The app labels it a **word-finding error**, encourages the patient, and moves to the next hint by itself.
 5. Say **"बस"**. The session ends kindly.
 6. **Progress → Make report.** Show the Gemini report, then tap *Use these words*.
 7. **Words → Add word.** Say "Rahul" and the family voice is saved.
@@ -158,7 +158,7 @@ This tunnel is also the simplest way to get the optional **live link** for the s
 **3. Scores and outcome.** The measures above combine into Accuracy, Clarity, Fluency, Voice and Overall. The outcome is never "wrong". It is one of:
 - **clear**: well done
 - **close**: good try, once more
-- **unsure**: the caregiver decides, for example when the two listeners disagree or the recogniser is unsure
+- **needs therapist review**: the patient just hears "good try"; the try is listed for the therapist when the checks strongly disagree or there is too little sound to judge
 - **none**: take your time
 - **stop**: the session ends kindly
 

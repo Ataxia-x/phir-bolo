@@ -60,13 +60,13 @@ def score(kind: str, ac: dict, text_res: dict, rhythm: dict, loud_target_s: floa
         rng = (ac.get("pitch") or {}).get("range_semitones") or 0
         acc = text_res.get("word_accuracy", 0) * 0.5 + text_res.get("phoneme_accuracy", 0) * 0.5
         sc = round(50 * acc + 50 * min(1.0, rng / 5))
-        outcome = "clear" if acc >= 0.65 and rng >= 3 else "close" if acc >= 0.35 or rng >= 3 else "unsure"
+        outcome = "clear" if acc >= 0.65 and rng >= 3 else "close"
         return {"kind": kind, "score": sc, "outcome": outcome, "pitch_range_semitones": rng, "accuracy": round(acc, 2),
                 "summary": f"Tune moved {rng:.1f} semitones; words {round(100 * acc)}% right"}
     if kind == "count":
         wa = text_res.get("word_accuracy", 0)
         n = sum(1 for w in text_res.get("word_results", []) if w["status"] == "correct")
         return {"kind": kind, "score": round(100 * (0.6 * wa + 0.4 * text_res.get("phoneme_accuracy", 0))),
-                "outcome": "clear" if wa >= 0.8 else "close" if wa >= 0.4 else "unsure", "word_accuracy": wa,
+                "outcome": "clear" if wa >= 0.8 else "close", "word_accuracy": wa,
                 "summary": f"{n} of {len(text_res.get('word_results', []))} numbers clear"}
     return {}

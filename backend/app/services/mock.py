@@ -129,6 +129,11 @@ def report(p: dict, lang: str) -> dict:
     if av.get("rate"):
         obs.append({"area": "fluency", "finding": f"Average speaking rate {av['rate']} syllables/s.",
                     "severity": "moderate" if (av["rate"] or 0) < 1.5 else "mild"})
+    if p.get("needs_therapist_review"):
+        nr = p["needs_therapist_review"]
+        obs.append({"area": "consistency", "severity": "mild",
+                    "finding": f"{len(nr)} tries could not be judged by the app (listeners disagreed or too little sound): "
+                               f"{', '.join(sorted({x['word'] for x in nr}))}. Please listen and give a verdict."})
     moods = p.get("mood_checkins") or {}
     tired_sessions = p.get("sessions_with_tiredness", 0)
     if moods.get("tired") or tired_sessions:

@@ -114,6 +114,19 @@ const ART = (() => {
     <circle cx="78" cy="106" r="5" fill="#f08c7a" opacity=".5"/><circle cx="124" cy="106" r="5" fill="#f08c7a" opacity=".5"/>`,
     lg("skin5", "#f3c094", "#e2a173"));
 
+  A.mother = svg(`${shadow(100, 58)}
+    <path d="M46 180 c0-38 24-54 54-54 s54 16 54 54z" fill="#c0567a"/>
+    <path d="M70 132 c18 24 44 34 76 30 l6 18 h-52 c-14-8-26-26-30-48z" fill="#f2a541" opacity=".9"/>
+    <circle cx="100" cy="38" r="16" fill="#9a9aa6"/>
+    <circle cx="100" cy="88" r="40" fill="url(#skin6)"/>
+    <path d="M60 84 c0-30 18-44 40-44 s40 14 40 44 c-4-14-14-24-28-26 c-4 6-20 8-30 4 c-12 4-20 12-22 22z" fill="#a9a9b4"/>
+    <circle cx="100" cy="72" r="3.5" fill="#c0392b"/>
+    <path d="M80 94 q6-5 12 0 M108 94 q6-5 12 0" stroke="#2b2b38" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <path d="M88 110 q12 9 24 0" stroke="#a04a3b" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <circle cx="76" cy="104" r="5" fill="#f08c7a" opacity=".5"/><circle cx="124" cy="104" r="5" fill="#f08c7a" opacity=".5"/>
+    <path d="M70 126 c-8 10-10 26-6 44" stroke="#f2a541" stroke-width="8" fill="none" stroke-linecap="round"/>`,
+    lg("skin6", "#e9b98d", "#d39a6c"));
+
   A.call = svg(`${shadow(100, 46)}
     <rect x="62" y="30" width="76" height="146" rx="16" fill="#1d2b2b"/>
     <rect x="68" y="44" width="64" height="112" rx="8" fill="url(#scr)"/>
@@ -200,7 +213,8 @@ const ART = (() => {
 
   // which picture each word concept / exercise kind uses
   A.byConcept = { water: "water", tea: "tea", food: "food", yes: "yes", no: "no", medicine: "medicine", home: "home",
-    sleep: "sleep", pain: "pain", help: "help", name: "name", count: "count", ddk: "ddk", loud: "loud", custom: "custom" };
+    sleep: "sleep", pain: "pain", help: "help", name: "name", count: "count", ddk: "ddk", loud: "loud", custom: "custom",
+    staple: "food", dish: "food", drink: "tea", mother: "mother", greet: "help" };
   return A;
 })();
 

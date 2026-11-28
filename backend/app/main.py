@@ -13,6 +13,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
+from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel
 
 from . import config, db
@@ -21,6 +22,7 @@ from .content import LANGUAGES, STOP_WORDS, YES_WORDS
 from .services import gemini, mock, sarvam, whatsapp
 
 app = FastAPI(title="Phir Bolo")
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 FRONTEND = Path(__file__).resolve().parents[2] / "frontend"
 db.init()
 
@@ -433,7 +435,16 @@ async def _reference_audio(w: dict):
 
 
 def _outcome(a, ac, stt, ai, kind):
-    """clear / close / unsure / none / stop. Never 'wrong'."""
+    """clear / close / none / stop. Never 'wrong', and never asks the patient to judge.
+
+    The app decides by itself from up to four independent checks:
+      text  - the recogniser's words compared sound-by-sound with the target
+      ai    - Gemini listening to the same audio ("did they say the target?")
+      sound - transcript-free sound score (syllable beats + per-syllable model match)
+      voice - MFCC/DTW match against the family's or Sarvam's model voice
+    Each check votes; a try is "clear" when the evidence for it outweighs the evidence against.
+    Family members can still correct a decision afterwards in Family view (recorded for the therapist).
+    """
     if a.get("stop_detected"):
         return "stop", None
     if not ac.get("speech_detected"):
@@ -449,20 +460,45 @@ def _outcome(a, ac, stt, ai, kind):
     sound = (a.get("sound") or {}).get("score")
     voice_match = ((a.get("sound") or {}).get("parts") or {}).get("model_voice_match")
     low_conf = (stt.get("language_probability") or 1) < 0.4
-    if not a.get("heard"):
-        # recogniser heard nothing, but the sound itself may still be close
-        return ("unsure" if sound is None or sound >= 40 else "close"), hint
-    if acc >= 0.8 and ai_yes is not False and (sound is None or sound >= 35) and (voice_match is None or voice_match >= 30):
+    heard = bool(a.get("heard"))
+
+    pro = con = 0.0
+    if heard:  # the transcript is the strongest single signal
+        if acc >= 0.8:
+            pro += 2 if not low_conf else 1
+        elif acc < 0.5:
+            con += 2
+        else:
+            con += 1
+    if ai_yes is True:
+        pro += 1.5
+    elif ai_yes is False:
+        con += 1.5
+    if sound is not None:
+        pro += 1 if sound >= 60 else 0
+        con += 1 if sound < 35 else 0
+    if voice_match is not None:
+        pro += 1 if voice_match >= 45 else 0
+        con += 1 if voice_match < 30 else 0
+    a["decision"] = {"for": pro, "against": con}
+    # Genuinely unsure: the checks strongly disagree, or there is almost nothing to judge from.
+    # The patient just hears "good try"; the try is flagged for the therapist to listen to and decide.
+    if (pro >= 1.5 and con >= 1.5) or (pro + con < 1):
+        a["needs_review"] = "conflict" if pro + con >= 1 else "unclear"
+    # clear needs real support: at least 2 points and more for than against
+    if pro >= 2 and pro > con:
         return "clear", hint
-    if acc >= 0.8 or ai_yes is True or (sound is not None and sound >= 75):
-        return "unsure", hint  # the listeners disagree: let the caregiver decide
-    if acc >= 0.5 and not low_conf:
-        return "close", hint
-    return "unsure", hint
+    return "close", hint  # encourage, then the next hint on the ladder
 
 
 class VerdictIn(BaseModel):
     verdict: str  # good | retry
+
+
+@app.get("/api/review")
+def review_list(lang: str):
+    """Tries the app could not judge by itself, waiting for the therapist's verdict."""
+    return db.needs_review(lang)
 
 
 @app.post("/api/attempt/{aid}/verdict")
@@ -668,4 +704,12 @@ async def err(_, exc):
     return JSONResponse({"detail": str(exc)}, status_code=500)
 
 
-app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="web")
+class CachedStatic(StaticFiles):
+    """Fonts are cached for a year; app files are revalidated (fast 304s) so updates show up at once."""
+    async def get_response(self, path, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable" if path.startswith("fonts/") else "no-cache"
+        return resp
+
+
+app.mount("/", CachedStatic(directory=FRONTEND, html=True), name="web")

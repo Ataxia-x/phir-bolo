@@ -53,9 +53,9 @@ function applyTexts() {
 function renderBanner() {
   // one short line, family view only; the full explanation lives in Settings > AI services
   const miss = [];
-  if (!APP.keys.sarvam) miss.push("Sarvam key not set");
-  if (!APP.keys.gemini) miss.push("Gemini key not set");
-  $("demoBanner").innerHTML = miss.length ? icon("flask-conical", 22) + `<span><b>Demo mode</b> · ${miss.map(esc).join(" · ")}</span>` : "";
+  if (!APP.keys.sarvam) miss.push(t("sarvam_missing"));
+  if (!APP.keys.gemini) miss.push(t("gemini_missing"));
+  $("demoBanner").innerHTML = miss.length ? icon("flask-conical", 22) + `<span><b>${esc(t("demo_mode"))}</b> · ${miss.map(esc).join(" · ")}</span>` : "";
   $("demoBanner").onclick = () => go("settings");
   $("demoBanner").classList.toggle("hidden", !miss.length || !APP.caregiver);
 }
@@ -64,6 +64,7 @@ function toggleCaregiver() {
   APP.caregiver = !APP.caregiver; localStorage.setItem("caregiver", APP.caregiver ? "1" : "0");
   document.body.classList.toggle("caregiver", APP.caregiver);
   $("cgChip").setAttribute("aria-pressed", APP.caregiver); renderBanner();
+  if (APP.caregiver) toast(t("family_info"), 5000);
 }
 
 function go(screen, focus) {
@@ -157,7 +158,9 @@ async function startSession(mode = "plan") {
   if (!APP.profile.consent) return showConsent();
   if (SESSION.active) return;
   closeModal();
-  const mood = await moodCheck();
+  SESSION.active = true; // blocks double taps while the mood check is open
+  let mood;
+  try { mood = await moodCheck(); } finally { SESSION.active = false; }
   const s = await api("/api/session/start", { json: { mode, mood } });
   if (!s.words.length) return toast("No practice items for this mode yet");
   Object.assign(SESSION, { active: true, id: s.session_id, words: s.words, idx: 0, done: 0, stop: false,
@@ -316,27 +319,17 @@ async function practiseWord(w) {
 
     const res = await listenAndAnalyse(w, tryNo, cue, singing ? "sing" : counting ? "count" : naming ? "naming" : w.kind === "phrase" ? "phrase" : "repeat");
     if (res?.outcome === "skip") break;
-    if (!res) { // no microphone: caregiver decides
-      feedback("unsure", t("was_right"));
-      const v = await askCaregiver(null);
-      if (v === "good") { success = true; break; } continue;
-    }
+    if (!res) { toast(t("mic_blocked")); break; } // no microphone: move on, never ask the patient to judge
     if (APP.caregiver) $("liveAnalysis").innerHTML = analysisHTML(res);
     const o = res.outcome;
     if (o === "stop") { SESSION.stop = true; break; }
     if (o === "clear") { feedback("clear", t("well_done")); await speak(t("well_done")); success = true; await checkTiredness(res); break; }
-    if (o === "close") { feedback("close", t("good_try")); await speak(t("good_try")); }
+    if (o === "close" || o === "unsure") { feedback("close", t("good_try")); await speak(t("good_try")); }
     if (o === "none") {
       const msg = res.hint === "noisy" ? t("noisy") : res.hint === "louder" ? t("louder") : t("take_time");
       feedback("none", msg); await speak(msg);
     }
-    if (o === "unsure") {
-      if (res.hint === "noisy") await speak(t("noisy"));
-      feedback("unsure", t("was_right"));
-      const v = await askCaregiver(res.attempt_id);
-      if (v === "good") { feedback("clear", t("well_done")); await speak(t("well_done")); success = true; break; }
-      feedback("close", t("good_try")); await speak(t("good_try"));
-    }
+    // (the app decides clear/close by itself; family can correct it later in Family view)
     if (res.hint === "noisy" && o !== "none") toast(t("noisy"));
     if (await checkTiredness(res)) break;
   }
@@ -395,22 +388,19 @@ function micPressed() {
   else if (!SESSION.active) startSession("plan");
 }
 
-let caregiverResolve = null;
-function askCaregiver(attemptId) {
-  $("confirmBox").classList.remove("hidden");
-  return new Promise((res) => (caregiverResolve = async (v) => {
-    $("confirmBox").classList.add("hidden"); caregiverResolve = null;
-    if (attemptId) api(`/api/attempt/${attemptId}/verdict`, { json: { verdict: v } }).catch(() => {});
-    res(v);
-  }));
+// Family view only: correct the app's decision afterwards. It never blocks the session or asks the patient;
+// the correction is stored with the attempt so the report and the therapist see it.
+async function markAttempt(id, verdict, btn) {
+  try { await api(`/api/attempt/${id}/verdict`, { json: { verdict } }); } catch { return; }
+  btn.parentElement.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b === btn));
+  toast("✓ " + t("saved"));
 }
-function confirmChoice(v) { caregiverResolve?.(v); }
 
 function hearAgain() { const w = SESSION.words?.[SESSION.idx]; if (w) sayWord(w, 0.6); }
-function skipWord() { SESSION.skip = true; stopSpeaking(); activeRec?.stop(); caregiverResolve?.("skip"); tiredResolve?.("go"); }
+function skipWord() { SESSION.skip = true; stopSpeaking(); activeRec?.stop(); tiredResolve?.("go"); }
 function requestStop() {
   if (!SESSION.active) return;
-  SESSION.stop = true; stopSpeaking(); activeRec?.stop(); caregiverResolve?.("skip"); tiredResolve?.("stop");
+  SESSION.stop = true; stopSpeaking(); activeRec?.stop(); tiredResolve?.("stop");
 }
 
 async function finishSession() {
@@ -456,12 +446,15 @@ function analysisHTML(res) {
   const tip = ai.caregiver_tip || (a.exercise?.summary) || "";
   return `<div class="analysis">
     <div class="an-head"><div class="big-ring">${ring(s.overall, "", "#0e5e57", 96)}</div>
-      <div class="an-sum"><div class="an-label">${esc(a.error_label || a.error_type || "")}</div>
+      <div class="an-sum"><div class="an-label">${esc(a.error_type ? t("e_" + (res.outcome === "clear" && a.error_type !== "correct" ? "minor_slip" : a.error_type)) : a.error_label || "")}</div>
         <div class="heard">“${esc(a.heard || "—")}” <span class="muted">· ${esc(a.target || "")}</span></div>
         ${tip ? `<div class="an-tip">${icon("lightbulb", 20)} ${esc(tip)}</div>` : ""}</div></div>
     ${syl ? `<div class="syls">${syl}</div>` : words}
+    ${res.attempt_id ? `<div class="mark-row"><span class="muted">${esc(t("app_decided"))}: <b>${esc(res.outcome === "clear" ? t("well_done") : t("good_try"))}</b></span>
+      <button class="btn-small" onclick="markAttempt(${res.attempt_id},'good',this)">${icon("thumbs-up", 20)}${esc(t("mark_right"))}</button>
+      <button class="btn-small" onclick="markAttempt(${res.attempt_id},'retry',this)">${icon("rotate-ccw", 20)}${esc(t("mark_wrong"))}</button></div>` : ""}
     <details class="more"><summary>${icon("chevron-right", 24)} ${esc(t("see_details"))}</summary>
-      <div class="rings">${ring(s.accuracy, "Accuracy", "#0e5e57")}${ring(s.clarity, "Clarity", "#2f6fb3")}${ring(s.fluency, "Fluency", "#d9851c")}${ring(s.voice, "Voice", "#2e8b57")}${s.sound != null ? ring(s.sound, "Sound", "#c0567a") : ""}</div>
+      <div class="rings">${ring(s.accuracy, esc(t("r_accuracy")), "#0e5e57")}${ring(s.clarity, esc(t("r_clarity")), "#2f6fb3")}${ring(s.fluency, esc(t("r_fluency")), "#d9851c")}${ring(s.voice, esc(t("r_voice")), "#2e8b57")}${s.sound != null ? ring(s.sound, esc(t("r_sound")), "#c0567a") : ""}</div>
       <div><span class="tag src">STT: ${esc(src)}</span> <span class="tag src">AI: ${ai.source === "gemini" ? "Gemini" : "rule-based"}</span></div>
       ${a.exercise?.summary ? `<div class="ai"><b>${esc(t("ex_" + a.exercise.kind))}</b>: ${esc(a.exercise.summary)}${a.exercise.norm ? `<div class="muted">${esc(a.exercise.norm)}</div>` : ""}</div>` : ""}
       ${soundHTML(a.sound)}
@@ -471,16 +464,16 @@ function analysisHTML(res) {
       ${a.fillers?.length ? `<div class="muted">Fillers: ${esc(a.fillers.join(", "))}</div>` : ""}
       ${ac.envelope ? waveSVG(ac.envelope) : ""}
       <div class="metrics">
-        ${m("Started speaking after", ac.response_latency_s != null ? ac.response_latency_s + " s" : null)}
-        ${m("Speaking rate", ac.speech_rate_sps != null ? ac.speech_rate_sps + " syll/s" : null)}
-        ${m("Pauses (longest)", ac.pause_count != null ? `${ac.pause_count} (${ac.longest_pause_s}s)` : null)}
-        ${m("Loudness", ac.loudness_dbfs != null ? ac.loudness_dbfs + " dBFS" : null)}
-        ${m("Background noise (SNR)", ac.snr_db != null ? ac.snr_db + " dB" : null)}
-        ${m("Pitch range", pitch.range_semitones != null ? pitch.range_semitones + " semitones" : null)}
+        ${m(esc(t("m_latency")), ac.response_latency_s != null ? ac.response_latency_s + " s" : null)}
+        ${m(esc(t("m_rate")), ac.speech_rate_sps != null ? ac.speech_rate_sps + " syll/s" : null)}
+        ${m(esc(t("m_pauses")), ac.pause_count != null ? `${ac.pause_count} (${ac.longest_pause_s}s)` : null)}
+        ${m(esc(t("m_loud")), ac.loudness_dbfs != null ? ac.loudness_dbfs + " dBFS" : null)}
+        ${m(esc(t("m_noise")), ac.snr_db != null ? ac.snr_db + " dB" : null)}
+        ${m(esc(t("m_pitch")), pitch.range_semitones != null ? pitch.range_semitones + " semitones" : null)}
         ${m("Sound quality", ac.quality)}
         ${m("Comparison", a.comparison_mode)}
       </div>
-      <div class="ai"><b>Second listener</b> ${ai.heard_as ? `heard “${esc(ai.heard_as)}”` : ""}
+      <div class="ai"><b>${esc(t("second_listener"))}</b> ${ai.heard_as ? `heard “${esc(ai.heard_as)}”` : ""}
         <div>${esc(ai.articulation || "")} ${esc(ai.voice_quality || "")} ${esc(ai.fluency || "")}</div>
         ${ai.likely_pattern ? `<div class="muted">Pattern hint: ${esc(ai.likely_pattern)} (not a diagnosis)</div>` : ""}
         ${ai.note ? `<div class="muted">${esc(ai.note)}</div>` : ""}
@@ -497,7 +490,7 @@ function soundHTML(snd) {
   const parts = Object.entries(snd.parts || {}).map(([k, v]) => `${names[k] || k} ${v}`).join(" · ");
   const syl = (snd.per_syllable || []).map((p) => `<span class="syl ${esc(p.status)}">${esc(p.unit)} <small>${p.status === "ok" ? "✓" : p.status === "unknown" ? "?" : p.heard ? esc(p.heard) : esc(p.status)}</small></span>`).join("");
   const ref = snd.model_match?.reference ? ` (compared with ${esc(snd.model_match.reference)})` : " (record a family voice for this word to compare with)";
-  return `<div class="ai"><b>${icon("audio-lines", 20)} Sound-level check, no transcript needed</b>: ${snd.score ?? "–"}
+  return `<div class="ai"><b>${icon("audio-lines", 20)} ${esc(t("sound_check"))}</b>: ${snd.score ?? "–"}
     <div class="syls">${syl}</div><div class="muted">${esc(parts)}${ref}${snd.beats?.note ? " · " + esc(snd.beats.note) : ""}</div></div>`;
 }
 
@@ -522,11 +515,12 @@ async function renderProgress() {
     `<span class="tag">${esc(c.date)}: ${c.clear}/${c.words} (${c.percent}%)</span>`).join(" ") : `<span class="muted">${esc(t("no_practice"))}</span>`;
   $("wordProgress").innerHTML = p.words.length ? p.words.map(wordRow).join("") : `<p class="muted">${esc(t("no_practice"))}</p>`;
   if (APP.caregiver) {
+    renderReview();
     const rec = await api(`/api/attempts?lang=${APP.lang}&limit=15`);
     APP.recent = rec;
     $("recent").innerHTML = rec.map((r) => `<div class="wp"><span class="art">${wordArt(r)}</span>
       <div><div class="name">${esc(r.text)} <span class="muted">→ “${esc(r.transcript || "—")}”</span></div>
-      <div class="meta">${r.created_at.replace("T", " ").slice(0, 16)} · ${esc(r.error_label)} ${r.caregiver_verdict ? "· caregiver: " + esc(r.caregiver_verdict) : ""}
+      <div class="meta">${r.created_at.replace("T", " ").slice(0, 16)} · ${esc(r.error_type ? t("e_" + r.error_type) : r.error_label)} ${r.caregiver_verdict ? "· caregiver: " + esc(r.caregiver_verdict) : ""}
       ${r.sample ? `<span class="tag sample">${t("sample")}</span>` : ""}</div></div>
       <div class="row-between">${r.has_audio ? `<button class="btn-small" aria-label="${esc(t("play"))}" onclick="playUrl('/api/attempt/${r.id}/audio')">${icon("play", 22)}</button>` : ""}
       <span class="trend ${r.scores.overall >= 75 ? "up" : r.scores.overall >= 50 ? "flat" : "down"}">${r.scores.overall ?? "–"}</span></div></div>`).join("");
@@ -534,6 +528,25 @@ async function renderProgress() {
     $("notes").innerHTML = notes.length ? notes.map((n) => `<div class="wp"><span class="art" style="display:grid;place-items:center;color:var(--teal)">${icon("notebook-pen", 32)}</span><div><div>${esc(n.text)}</div>
       <div class="meta">${n.created_at.slice(0, 10)} ${n.sample ? `<span class="tag sample">${t("sample")}</span>` : ""}</div></div><span></span></div>`).join("") : `<p class="muted">${esc(t("no_practice"))}</p>`;
   }
+}
+
+// Tries the app genuinely could not judge (its listeners disagreed, or too little sound).
+// The therapist (or family, with the therapist) listens and gives the verdict; it is then counted in progress.
+async function renderReview() {
+  const list = await api(`/api/review?lang=${APP.lang}`);
+  $("review").innerHTML = list.length ? list.map((r) => `<div class="wp" id="rv${r.id}"><span class="art">${wordArt(r)}</span>
+    <div><div class="name">${esc(r.text)} ${r.transcript ? `<span class="muted">→ “${esc(r.transcript)}”</span>` : ""}</div>
+      <div class="meta">${r.created_at.slice(0, 10)} · ${esc(t(r.reason === "unclear" ? "review_unclear" : "review_conflict"))}</div>
+      <div class="mark-row">${r.has_audio ? `<button class="btn-small" onclick="playUrl('/api/attempt/${r.id}/audio')">${icon("play", 20)}${esc(t("play"))}</button>` : ""}
+        <button class="btn-small" onclick="reviewVerdict(${r.id},'good')">${icon("thumbs-up", 20)}${esc(t("mark_right"))}</button>
+        <button class="btn-small" onclick="reviewVerdict(${r.id},'retry')">${icon("rotate-ccw", 20)}${esc(t("mark_wrong"))}</button></div></div></div>`).join("")
+    : `<p class="muted">${esc(t("review_none"))}</p>`;
+}
+async function reviewVerdict(id, verdict) {
+  $("rv" + id)?.remove(); // instant
+  await api(`/api/attempt/${id}/verdict`, { json: { verdict } }).catch(() => {});
+  toast("✓ " + t("saved"));
+  if (!document.querySelector("#review .wp")) $("review").innerHTML = `<p class="muted">${esc(t("review_none"))}</p>`;
 }
 
 function wordRow(w) {
@@ -570,7 +583,7 @@ async function makeReport() {
   const btn = $("reportBtn"); btn.disabled = true; btn.innerHTML = icon("sparkles", 26) + esc(t("checking"));
   try {
     const { report: r, stats } = await api("/api/report", { json: { lang: APP.lang, days: 7 } });
-    APP.lastReport = r;
+    APP.lastReport = r; APP.lastStats = stats;
     const li = (arr) => (arr || []).map((x) => `<li>${esc(x)}</li>`).join("");
     $("report").innerHTML = `<div class="report">
       ${r.note ? `<p class="muted">${esc(r.note)}</p>` : ""}
@@ -579,12 +592,13 @@ async function makeReport() {
       <p>${esc(r.summary_patient_language)}</p>
       <h4>${esc(t("for_therapist"))}</h4><p>${esc(r.summary_therapist)}</p>
       <h4>${esc(t("observations"))}</h4><ul>${(r.observations || []).map((o) => `<li><span class="sev ${esc(o.severity)}">${esc(o.severity)}</span><b>${esc(o.area)}</b>: ${esc(o.finding)}</li>`).join("")}</ul>
-      <h4>Possible profile (to confirm with the therapist)</h4><p>${esc(r.possible_profile)}</p>
+      <h4>${esc(t("profile_q"))}</h4><p>${esc(r.possible_profile)}</p>
       <div class="row-between" style="align-items:flex-start"><div><h4>${esc(t("improving"))}</h4><ul>${li(r.words_improving)}</ul></div><div><h4>${esc(t("still_hard"))}</h4><ul>${li(r.words_hard)}</ul></div></div>
       <h4>${esc(t("plan_next"))}</h4>${(r.plan || []).map((p) => `<div class="plan-item"><b>${esc(p.goal)}</b> · ${esc(p.frequency)}<div>${esc(p.exercise)}</div><div>${(p.words || []).map((w) => `<span class="tag">${esc(w)}</span>`).join(" ")}</div></div>`).join("")}
       ${r.mood_and_energy ? `<h4>${esc(t("mood_energy"))}</h4><p>${esc(r.mood_and_energy)}</p>` : ""}
+      ${(stats.needs_therapist_review || []).length ? `<h4>${esc(t("review_title"))}</h4><p>${esc(t("review_intro"))} <b>${stats.needs_therapist_review.length}</b> · ${esc([...new Set(stats.needs_therapist_review.map((x) => x.word))].join(", "))}</p>` : ""}
       <h4>${esc(t("tips_family"))}</h4><ul>${li(r.caregiver_tips)}</ul>
-      <h4>Questions to ask the therapist</h4><ul>${li(r.questions_for_therapist)}</ul>
+      <h4>${esc(t("questions_th"))}</h4><ul>${li(r.questions_for_therapist)}</ul>
       <p class="headline">${esc(r.encouragement)}</p>
       <div class="recs">
         <button class="btn-primary" onclick="applyPlan()">${icon("star", 24)}${esc(t("use_focus"))}</button>
@@ -607,7 +621,8 @@ function reportText() {
   return `Phir Bolo – ${t("report")}\n\n${r.headline}\n\n${r.summary_patient_language}\n\nTherapist summary:\n${r.summary_therapist}\n\nPlan:\n` +
     (r.plan || []).map((p) => `• ${p.goal} (${p.frequency}): ${p.exercise} [${(p.words || []).join(", ")}]`).join("\n") +
     `\n\nImproving: ${(r.words_improving || []).join(", ")}\nStill hard: ${(r.words_hard || []).join(", ")}` +
-    (r.mood_and_energy ? `\n\nMood & energy: ${r.mood_and_energy}` : "");
+    (r.mood_and_energy ? `\n\nMood & energy: ${r.mood_and_energy}` : "") +
+    ((APP.lastStats?.needs_therapist_review || []).length ? `\n\nPlease listen (app could not judge): ${[...new Set(APP.lastStats.needs_therapist_review.map((x) => x.word))].join(", ")}` : "");
 }
 // WhatsApp: automatic via Cloud API if keys are set, otherwise open WhatsApp with the text ready (click-to-chat).
 async function whatsappReport() {
@@ -623,13 +638,17 @@ async function whatsappReport() {
 async function shareReport() {
   const text = reportText(); if (!text) return;
   if (navigator.share) { try { await navigator.share({ title: "Phir Bolo report", text }); return; } catch {} }
-  try { await navigator.clipboard.writeText(text); toast("Report copied. Paste it in WhatsApp."); } catch { window.print(); }
+  try { await navigator.clipboard.writeText(text); toast(t("report_copied")); } catch { window.print(); }
 }
 
 // ------------------------------------------------------------------ words
 async function renderWords() {
-  const ws = await api(`/api/words?lang=${APP.lang}`);
-  APP.wordsCache = ws;
+  if (APP.wordsCache?.[0]?.lang === APP.lang) drawWords(); // show the cached list immediately
+  APP.wordsCache = await api(`/api/words?lang=${APP.lang}`);
+  drawWords();
+}
+function drawWords() {
+  const ws = APP.wordsCache || [];
   $("wordGrid").innerHTML = ws.map((w) => `<div class="wcard ${w.active ? "" : "off"}">
     <div class="art">${wordArt(w)}</div>
     <div class="txt">${esc(w.text)}</div>
@@ -645,7 +664,10 @@ async function renderWords() {
     </div></div>`).join("");
 }
 function sayWordId(id) { const w = APP.wordsCache.find((x) => x.id === id); if (w) sayWord(w); }
-async function patchWord(id, data) { await api(`/api/words/${id}`, { method: "PUT", json: data }); renderWords(); }
+async function patchWord(id, data) {
+  const w = APP.wordsCache.find((x) => x.id === id); Object.assign(w, data); drawWords(); // instant
+  try { await api(`/api/words/${id}`, { method: "PUT", json: data }); } catch (e) { toast(e.message); renderWords(); }
+}
 async function editAliases(id) {
   const w = APP.wordsCache.find((x) => x.id === id);
   const v = prompt("Other accepted spellings/pronunciations, separated by commas (e.g. pani, paani):", (w.aliases || []).join(", "));
@@ -677,7 +699,7 @@ async function recordWordVoice(id) {
 }
 
 // Pictures a family can pick for a new word (drawn illustrations, no emoji), or they take a photo.
-const PICK_ART = ["custom", "water", "tea", "food", "medicine", "home", "sleep", "pain", "help", "yes", "no", "name", "call", "phrase"];
+const PICK_ART = ["custom", "water", "tea", "food", "medicine", "home", "sleep", "pain", "help", "yes", "no", "name", "mother", "call", "phrase"];
 let NEW_WORD = {};
 function openAddWord() {
   NEW_WORD = { concept: "custom", photo: "", audio: null };
@@ -685,7 +707,7 @@ function openAddWord() {
     <p class="muted">${esc(t("add_hint"))}</p>
     <button class="btn-primary xl" id="nwRec" onclick="addWordRecord()">${icon("mic", 30)}<span>${esc(t("tap_speak"))}</span></button>
     <label>${esc(t("word_or_phrase"))} <input id="nwText" placeholder="…" /></label>
-    <label>Type <select id="nwKind"><option value="word">Word</option><option value="phrase">Phrase</option></select></label>
+    <label>${esc(t("type_lbl"))} <select id="nwKind"><option value="word">${esc(t("word_lbl"))}</option><option value="phrase">${esc(t("phrase_lbl"))}</option></select></label>
     <label>${esc(t("picture"))}</label><div class="art-row" id="nwArt">${PICK_ART.map((k, i) =>
       `<button class="${i ? "" : "on"}" onclick="pickArt(this,'${k}')" aria-label="${k}">${ART[k]}</button>`).join("")}</div>
     <label>${esc(t("or_photo"))} <input type="file" accept="image/*" capture="environment" onchange="pickPhoto(this)" /></label>
@@ -741,9 +763,11 @@ async function recordNote() {
 
 // ------------------------------------------------------------------ settings
 function renderSettings() {
-  const badge = (el, ok) => { el.textContent = ok ? "key set" : "key not set"; el.className = "badge " + (ok ? "ok" : "no"); };
+  const badge = (el, ok) => { el.textContent = ok ? t("key_set") : t("key_not_set"); el.className = "badge " + (ok ? "ok" : "no"); };
   $("langGrid").innerHTML = langButtons();
   const p = APP.profile;
+  // weekday names in the chosen language (0 = Monday, as the server expects)
+  $("sWaDay").innerHTML = [0, 1, 2, 3, 4, 5, 6].map((i) => `<option value="${i}">${esc(new Date(2024, 0, 1 + i).toLocaleDateString(BROWSER_LANG[APP.lang] || "en-IN", { weekday: "long" }))}</option>`).join("");
   $("sName").value = p.name || ""; $("sMode").value = p.exercise_mode; $("sCount").value = p.words_per_session;
   $("sPatience").value = p.patience_s; $("sReminder").value = p.reminder_time; $("sNote").value = p.therapist_note || "";
   $("sLoud").value = p.loud_target_s || 6; $("sCue").value = p.cue_order || "increasing"; $("sCgPhone").value = p.caregiver_phone || ""; $("sThPhone").value = p.therapist_phone || "";
@@ -757,8 +781,9 @@ function renderSettings() {
   document.querySelectorAll(".seg button").forEach((b, i) => b.classList.toggle("on", [1, 1.12, 1.25][i] === sc));
 }
 async function setLang(k) {
-  APP.profile = await api("/api/profile", { method: "PUT", json: { language: k } });
-  APP.lang = k; closeSheet(); applyTexts(); renderHome();
+  APP.lang = k; APP.profile.language = k; closeSheet(); applyTexts(); renderBanner(); // instant
+  api("/api/profile", { method: "PUT", json: { language: k } }).then((p) => (APP.profile = p)).catch(() => {});
+  renderHome();
   if (!$("settings").classList.contains("hidden")) renderSettings();
   if (!$("progress").classList.contains("hidden")) renderProgress();
   if (!$("words").classList.contains("hidden")) renderWords();
@@ -805,8 +830,7 @@ function setSize(s) {
 // ------------------------------------------------------------------ consent, reminder, modal
 function showConsent() {
   modal(`<div class="done-art" style="width:150px;height:150px">${ART.plan}</div><h2 class="center">Phir Bolo</h2><p style="font-size:1.1rem">${esc(t("disclaimer"))}</p>
-    <p class="muted">Practice recordings are stored on this device/server only, so the family and therapist can listen to progress.
-    Reports are shared only when you tap ${esc(t("share"))}. Speech is sent to Sarvam AI / Google Gemini for analysis only if keys are added.</p>
+    <p class="muted">${esc(t("consent_more"))}</p>
     <button class="btn-primary xl" onclick="giveConsent()">${icon("check", 28)}${esc(t("ok"))}</button>`);
 }
 async function giveConsent() { APP.profile = await api("/api/profile", { method: "PUT", json: { consent: 1 } }); closeModal(); }

@@ -53,8 +53,8 @@ main { max-width: 760px; margin: 0 auto; padding: 8px 20px 20px; }
 /* ---------- top bar ---------- */
 .topbar {
   position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: rgba(247,243,236,.92);
-  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line);
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--bg);
+  border-bottom: 1px solid var(--line);
 }
 .brand { display: flex; align-items: center; gap: 10px; text-align: left; min-height: 56px; padding: 0; }
 .logo { width: 46px; height: 46px; border-radius: 15px; background: var(--teal); display: grid; place-items: center; flex: none; }
@@ -339,7 +339,7 @@ input[type="checkbox"] { width: 30px; height: 30px; min-height: 30px; margin: 0;
 .tabbar {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; display: grid; grid-template-columns: repeat(4, 1fr);
   height: calc(var(--tab-h) + env(safe-area-inset-bottom)); padding: 8px 10px env(safe-area-inset-bottom);
-  background: rgba(255,255,255,.96); backdrop-filter: blur(12px); border-top: 1px solid var(--line);
+  background: #fff; border-top: 1px solid var(--line);
 }
 .tabbar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 18px; color: var(--muted); margin: 0 3px; }
 .tabbar button b { font-size: .78rem; font-weight: 800; }
@@ -400,3 +400,15 @@ body.in-session .toast { bottom: 240px; }
 .sev.severe { background: var(--rose-soft); color: #8b2a25; }
 .sev.moderate { background: var(--saffron-soft); color: #6a4206; }
 .sev.mild, .sev.info { background: var(--mint); color: #145a37; }
+.mark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.mark-row .muted { flex-basis: 100%; }
+.mark-row .btn-small.on { background: var(--teal); color: #fff; }
+
+/* ---------- responsiveness: every tap shows at once ---------- */
+button, a, summary, .lang-btn, .mode-tile, .mood-btn { touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+button { transition: transform .06s ease-out, background-color .12s, box-shadow .06s; }
+button:active:not(:disabled) { transform: scale(.96); }
+.btn-hero:active, .btn-primary:active { transform: translateY(3px) scale(.99); }
+.tabbar button:active, .dock-btn:active, .pill:active { background: var(--teal-soft); }
+button.busy-tap { opacity: .7; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

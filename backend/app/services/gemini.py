@@ -75,9 +75,9 @@ Return ONLY JSON with these keys:
  "heard_as": "what you hear, written in the language's own script, exactly as pronounced (keep errors)",
  "said_target": true/false (was the intended word recognisable to a family listener?),
  "intelligibility": 0-100,
- "articulation": "one short sentence on consonant/vowel precision",
- "voice_quality": "one short sentence (breathy, hoarse, strained, soft, monotone, normal...)",
- "fluency": "one short sentence (hesitations, pauses, groping, repetition)",
+ "articulation": "one short sentence in {language} on consonant/vowel precision",
+ "voice_quality": "one short sentence in {language} (breathy, hoarse, strained, soft, monotone, normal...)",
+ "fluency": "one short sentence in {language} (hesitations, pauses, groping, repetition)",
  "syllables": [{{"unit": "each written syllable above, in order", "status": "ok|changed|missing", "heard": "what you heard for it"}}],
  "likely_pattern": "one of: none, dysarthria-like, apraxia-like, aphasia word-finding, phonemic paraphasia, unclear",
  "caregiver_tip": "one practical tip for the family, max 20 words, in {language}",
@@ -95,7 +95,9 @@ a stroke survivor's family and their speech therapist. Patient language: {langua
 Data from the app (JSON; scores 0-100, rates in syllables/second, times in seconds).
 It includes mood check-ins, tiredness during sessions, and extra exercises
 (loud = held 'aaa' in seconds, ddk = pa-ta-ka beats per second, sing = pitch range, count = numbers right),
-and weekly_checks = no-hint naming of all words (treated + untreated, a generalisation probe):
+and weekly_checks = no-hint naming of all words (treated + untreated, a generalisation probe),
+and needs_therapist_review = tries the app could NOT judge by itself (its listeners disagreed or there was too
+little sound); mention how many there are and ask the therapist to listen to them, without guessing a verdict:
 {json.dumps(payload, ensure_ascii=False)[:60000]}
 
 Write a kind, honest, specific report based ONLY on this data. Never say the patient is "wrong".
@@ -109,11 +111,11 @@ Return ONLY JSON with keys:
  "possible_profile": "English: which clinical picture the error pattern is consistent with (e.g. dysarthria-like, apraxia-like, anomic aphasia-like) and why - phrased as a hypothesis for the therapist to confirm",
  "words_improving": ["..."],
  "words_hard": ["..."],
- "plan": [{{"goal": "English", "exercise": "English: what to practise and how (cueing, pacing, loudness...)", "words": ["targets in {language} script"], "frequency": "e.g. 10 min daily"}}],
- "mood_and_energy": "English: what mood check-ins and tiredness signals suggest, and the best session length/time of day",
+ "plan": [{{"goal": "in {language}", "exercise": "in {language}: what to practise and how (cueing, pacing, loudness...)", "words": ["targets in {language} script"], "frequency": "e.g. 10 min daily"}}],
+ "mood_and_energy": "in {language}: what mood check-ins and tiredness signals suggest, and the best session length/time of day",
  "next_week_focus_words": ["up to 6 words from the list"],
  "caregiver_tips": ["3 short tips in {language}"],
- "questions_for_therapist": ["2-3 English questions the family could ask the therapist"],
+ "questions_for_therapist": ["2-3 questions in {language} the family could ask the therapist"],
  "encouragement": "one line for the patient in {language}"
 }}"""
     out = await _generate([{"text": prompt}], temperature=0.4)
